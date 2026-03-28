@@ -23,7 +23,7 @@ cap = torch.cuda.get_device_capability()
 repo = "varunneal/flash-attention-3" if cap == (9, 0) else "kernels-community/flash-attn3"
 fa3 = get_kernel(repo).flash_attn_interface
 
-from prepare import MAX_SEQ_LEN, TIME_BUDGET, Tokenizer, make_dataloader, evaluate_bpb
+from prepare import MAX_SEQ_LEN, TIME_BUDGET, CACHE_DIR, DATA_DIR, TOKENIZER_DIR, Tokenizer, make_dataloader, evaluate_bpb
 
 # ---------------------------------------------------------------------------
 # GPT Model
@@ -453,6 +453,26 @@ DEVICE_BATCH_SIZE = 128  # per-device batch size (reduce if OOM)
 # ---------------------------------------------------------------------------
 # Setup: tokenizer, model, optimizer, dataloader
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Pre-flight checks
+# ---------------------------------------------------------------------------
+
+if not torch.cuda.is_available():
+    print("Error: CUDA GPU required but not found. autoresearch only supports NVIDIA GPUs.")
+    exit(1)
+
+if not os.path.isdir(CACHE_DIR):
+    print(f"Error: Cache directory {CACHE_DIR!r} not found. Run: uv run prepare.py")
+    exit(1)
+
+if not os.path.isfile(os.path.join(TOKENIZER_DIR, "tokenizer.pkl")):
+    print(f"Error: Tokenizer not found in {TOKENIZER_DIR!r}. Run: uv run prepare.py")
+    exit(1)
+
+if not os.path.isdir(DATA_DIR) or not any(f.startswith("shard_") and f.endswith(".parquet") for f in os.listdir(DATA_DIR)):
+    print(f"Error: No data shards found in {DATA_DIR!r}. Run: uv run prepare.py")
+    exit(1)
 
 t_start = time.time()
 torch.manual_seed(42)
